@@ -36,7 +36,7 @@ test('Vite+ runs both packed presets', { timeout: 120_000 }, ({ onTestFinished }
       'strictPeerDependencies: true',
     ].join('\n'),
   );
-  execFileSync(pnpm, ['install', '--no-frozen-lockfile'], { cwd, stdio: 'inherit' });
+  execFileSync(pnpm, ['install', '--no-frozen-lockfile'], { cwd });
 
   const project = createRequire(join(cwd, 'package.json'));
   const preset = createRequire(project.resolve('@nkzw/oxlint-config/vite-plus'));
