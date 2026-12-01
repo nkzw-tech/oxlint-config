@@ -51,10 +51,10 @@
   },
   "devDependencies": {
     "eslint-plugin-perfectionist": "^5.14.0",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "tsrs": "7.1.0-beta.tsrs4",
-    "vitest": "5.1.1"
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "tsrs": "7.1.0-beta.tsrs6",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "eslint-plugin-perfectionist": "^5.14.0",
@@ -76,5 +76,5 @@
       "optional": true
     }
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.25.1"
 }
