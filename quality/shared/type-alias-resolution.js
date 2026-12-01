@@ -115,19 +115,19 @@ function typeReferenceName(type) {
   return type.typeName.type === 'Identifier' ? type.typeName.name : null;
 }
 
-function aliasSubstitutions(alias, reference, base) {
-  const parameters = alias.typeParameters?.params ?? [];
+export function typeArgumentSubstitutions(declaration, reference, caller) {
+  const parameters = declaration.typeParameters?.params ?? [];
   const arguments_ = reference.typeArguments?.params ?? [];
-  const next = new Map(base);
+  const next = new Map();
   for (const [index, parameter] of parameters.entries()) {
     const explicitArgument = arguments_[index];
     const argument = explicitArgument ?? parameter.default;
     if (argument === null || argument === undefined) {
       return null;
     }
-    const argumentSubstitutions = explicitArgument === undefined ? next : base;
+    // Explicit arguments belong to the caller. Defaults can refer to earlier parameters.
     next.set(parameter.name.name, {
-      substitutions: new Map(argumentSubstitutions),
+      substitutions: explicitArgument === undefined ? new Map(next) : caller,
       type: argument,
     });
   }
@@ -146,7 +146,7 @@ export function resolvedTypeMatches(type, environment, matcher) {
         }
         const alias = visibleTypeAlias(name, current, environment);
         if (alias !== null && !resolvingAliases.has(alias)) {
-          const nextSubstitutions = aliasSubstitutions(alias, current, substitutions);
+          const nextSubstitutions = typeArgumentSubstitutions(alias, current, substitutions);
           if (nextSubstitutions !== null) {
             const nextResolving = new Set(resolvingAliases);
             nextResolving.add(alias);

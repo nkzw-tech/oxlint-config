@@ -1,4 +1,8 @@
-import { visibleTypeAlias, visibleTypeBinding } from './type-alias-resolution.js';
+import {
+  typeArgumentSubstitutions,
+  visibleTypeAlias,
+  visibleTypeBinding,
+} from './type-alias-resolution.js';
 
 const BUILT_INS = new Set([
   'Record',
@@ -18,17 +22,6 @@ function typeReferenceName(type) {
 
 function isBuiltIn(name, use, environment) {
   return BUILT_INS.has(name) && visibleTypeBinding(name, use, environment) === undefined;
-}
-
-function isUnappliedReferenceTo(type, name) {
-  const unwrapped = unwrapTransparentType(type);
-  return (
-    unwrapped.type === 'TSTypeReference' &&
-    typeReferenceName(unwrapped) === name &&
-    (unwrapped.typeArguments === null ||
-      unwrapped.typeArguments === undefined ||
-      unwrapped.typeArguments.params.length === 0)
-  );
 }
 
 function unwrapTransparentType(type) {
@@ -65,38 +58,6 @@ function isEffectivelyEmptyInterface(type) {
     type.extends.length === 0 &&
     (type.body.body.length === 0 || type.body.body.every(isEffectivelyEmptyMember))
   );
-}
-
-function resolvedSubstitutionArgument(type, base, resolving = new Set()) {
-  const unwrapped = unwrapTransparentType(type);
-  if (unwrapped.type !== 'TSTypeReference') {
-    return type;
-  }
-  const name = typeReferenceName(unwrapped);
-  if (name === null || resolving.has(name)) {
-    return type;
-  }
-  const substitution = base.get(name);
-  if (substitution === undefined) {
-    return type;
-  }
-  const nextResolving = new Set(resolving);
-  nextResolving.add(name);
-  return resolvedSubstitutionArgument(substitution, base, nextResolving);
-}
-
-function aliasSubstitution(alias, type, base) {
-  const parameters = alias.typeParameters?.params ?? [];
-  const arguments_ = type.typeArguments?.params ?? [];
-  const next = new Map(base);
-  for (const [index, parameter] of parameters.entries()) {
-    const argument = arguments_[index] ?? parameter.default;
-    if (argument === null || argument === undefined) {
-      return null;
-    }
-    next.set(parameter.name.name, resolvedSubstitutionArgument(argument, next));
-  }
-  return next;
 }
 
 function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
@@ -146,9 +107,12 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
   }
   const substitution = substitutions.get(name);
   if (substitution !== undefined) {
-    return isUnappliedReferenceTo(substitution, name)
-      ? null
-      : unsafeDirectValue(substitution, environment, substitutions, resolvingAliases);
+    return unsafeDirectValue(
+      substitution.type,
+      environment,
+      substitution.substitutions,
+      resolvingAliases,
+    );
   }
   const declaration = visibleTypeBinding(name, unwrapped, environment);
   if (declaration?.type === 'TSInterfaceDeclaration') {
@@ -157,7 +121,7 @@ function unsafeDirectValue(type, environment, substitutions, resolvingAliases) {
   if (declaration?.type !== 'TSTypeAliasDeclaration' || resolvingAliases.has(name)) {
     return null;
   }
-  const nextSubstitutions = aliasSubstitution(declaration, unwrapped, substitutions);
+  const nextSubstitutions = typeArgumentSubstitutions(declaration, unwrapped, substitutions);
   if (nextSubstitutions === null) {
     return null;
   }
@@ -198,9 +162,12 @@ function dictionaryValueTypes(type, environment, substitutions, resolvingAliases
 
   const substitution = substitutions.get(name);
   if (substitution !== undefined) {
-    return isUnappliedReferenceTo(substitution, name)
-      ? []
-      : dictionaryValueTypes(substitution, environment, substitutions, resolvingAliases);
+    return dictionaryValueTypes(
+      substitution.type,
+      environment,
+      substitution.substitutions,
+      resolvingAliases,
+    );
   }
 
   if (TRANSPARENT_WRAPPERS.has(name) && isBuiltIn(name, unwrapped, environment)) {
@@ -222,17 +189,38 @@ function dictionaryValueTypes(type, environment, substitutions, resolvingAliases
       : dictionaryValueTypes(source, environment, substitutions, resolvingAliases);
   }
 
-  const alias = visibleTypeAlias(name, unwrapped, environment);
-  if (alias === null || resolvingAliases.has(name)) {
+  const declaration = visibleTypeBinding(name, unwrapped, environment);
+  if (declaration?.type === 'TSInterfaceDeclaration' && declaration.typeParameters?.params.length) {
+    const bindings = typeArgumentSubstitutions(declaration, unwrapped, substitutions);
+    if (bindings === null) {
+      return [];
+    }
+    // Concrete unsafe signatures already report at the interface declaration.
+    return declaration.body.body.flatMap((member) => {
+      if (member.type !== 'TSIndexSignature' || !member.typeAnnotation) {
+        return [];
+      }
+      const value = member.typeAnnotation.typeAnnotation;
+      return classifyUnsafeDictionaryValue(value, environment) === null
+        ? [{ substitutions: bindings, type: value }]
+        : [];
+    });
+  }
+  if (declaration?.type !== 'TSTypeAliasDeclaration' || resolvingAliases.has(name)) {
     return [];
   }
-  const nextSubstitutions = aliasSubstitution(alias, unwrapped, substitutions);
+  const nextSubstitutions = typeArgumentSubstitutions(declaration, unwrapped, substitutions);
   if (nextSubstitutions === null) {
     return [];
   }
   const nextResolving = new Set(resolvingAliases);
   nextResolving.add(name);
-  return dictionaryValueTypes(alias.typeAnnotation, environment, nextSubstitutions, nextResolving);
+  return dictionaryValueTypes(
+    declaration.typeAnnotation,
+    environment,
+    nextSubstitutions,
+    nextResolving,
+  );
 }
 
 export function classifyUnsafeDictionaryValue(valueType, environment) {
@@ -294,7 +282,7 @@ export function classifyWideningTarget(type, environment) {
     return null;
   }
   if ((alias.typeParameters?.params.length ?? 0) > 0) {
-    const substitutions = aliasSubstitution(alias, unwrapped, new Map());
+    const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map());
     const resolved =
       substitutions === null
         ? null
@@ -306,7 +294,7 @@ export function classifyWideningTarget(type, environment) {
           );
     return resolved?.kind === 'open dictionary' ? { kind: 'generic container' } : null;
   }
-  const substitutions = aliasSubstitution(alias, unwrapped, new Map());
+  const substitutions = typeArgumentSubstitutions(alias, unwrapped, new Map());
   if (substitutions === null) {
     return null;
   }
@@ -346,8 +334,13 @@ function isBroadMappedKey(type, environment, substitutions, visitedAliases = new
     return false;
   }
   const substitution = substitutions.get(name);
-  if (substitution !== undefined && !isUnappliedReferenceTo(substitution, name)) {
-    return isBroadMappedKey(substitution, environment, substitutions, visitedAliases);
+  if (substitution !== undefined) {
+    return isBroadMappedKey(
+      substitution.type,
+      environment,
+      substitution.substitutions,
+      visitedAliases,
+    );
   }
   if (name === 'PropertyKey' && isBuiltIn(name, unwrapped, environment)) {
     return true;
@@ -362,7 +355,7 @@ function isBroadMappedKey(type, environment, substitutions, visitedAliases = new
   }
   const nextVisited = new Set(visitedAliases);
   nextVisited.add(name);
-  return isBroadMappedKey(alias.typeAnnotation, environment, substitutions, nextVisited);
+  return isBroadMappedKey(alias.typeAnnotation, environment, new Map(), nextVisited);
 }
 
 function classifyAliasBroadTarget(type, environment, substitutions, resolvingAliases) {
@@ -392,9 +385,12 @@ function classifyAliasBroadTarget(type, environment, substitutions, resolvingAli
   }
   const substitution = substitutions.get(name);
   if (substitution !== undefined) {
-    return isUnappliedReferenceTo(substitution, name)
-      ? null
-      : classifyAliasBroadTarget(substitution, environment, substitutions, resolvingAliases);
+    return classifyAliasBroadTarget(
+      substitution.type,
+      environment,
+      substitution.substitutions,
+      resolvingAliases,
+    );
   }
   if (TRANSPARENT_WRAPPERS.has(name) && isBuiltIn(name, unwrapped, environment)) {
     const wrapped = unwrapped.typeArguments?.params[0];
@@ -411,7 +407,7 @@ function classifyAliasBroadTarget(type, environment, substitutions, resolvingAli
   if (alias === null || resolvingAliases.has(name)) {
     return null;
   }
-  const nextSubstitutions = aliasSubstitution(alias, unwrapped, substitutions);
+  const nextSubstitutions = typeArgumentSubstitutions(alias, unwrapped, substitutions);
   if (nextSubstitutions === null) {
     return null;
   }
