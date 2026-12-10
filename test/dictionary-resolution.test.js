@@ -10,6 +10,16 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'ts' }
 tester.run('no-unsafe-dictionary-type', quality.rules['no-unsafe-dictionary-type'], {
   invalid: [
     {
+      code: `export interface Entry { readonly unused?: never }
+export const Model = class Entry {
+  readonly id = 1;
+  children?: Record<string, Entry>;
+};
+export type Values = Record<string, Entry>;`,
+      errors: [{ data: { value: 'empty-object' }, line: 6, messageId: 'unsafeDictionary' }],
+      name: 'resolves the class name inside a class expression and the interface outside it',
+    },
+    {
       code: `export interface Dict<T> {
   [key: string]: T;
 }

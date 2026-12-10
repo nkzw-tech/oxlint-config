@@ -40,7 +40,7 @@ function recordBinding(node, environment) {
     scopes = new Map();
     environment.bindingsByName.set(name, scopes);
   }
-  const scope = enclosingTypeScope(node);
+  const scope = node.type === 'ClassExpression' ? node : enclosingTypeScope(node);
   // Merged or ambiguous declarations cannot be classified from a single node.
   scopes.set(scope, scopes.has(scope) ? null : node);
 }
