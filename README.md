@@ -36,7 +36,7 @@ If you already use `/with-sorting`, add this dependency when upgrading.
 
 Run `pnpm oxlint` or `npx oxlint` to lint with either preset.
 
-In 3.0, both presets run type-aware rules and report unused lint suppressions as errors by default. If you already use Oxlint 1.94+ and only need the backend, run `npm install -D tsrs` or `pnpm add -D tsrs`.
+In 3.0, both presets run type-aware rules and report unused lint suppressions as errors by default. Both presets also set `options.typeCheck: true`, so Oxlint reports TypeScript compiler errors. If you already use Oxlint 1.94+ and only need the backend, run `npm install -D tsrs` or `pnpm add -D tsrs`.
 
 ### Vite+
 
