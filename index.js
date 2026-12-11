@@ -26,6 +26,7 @@ const config = {
   options: {
     reportUnusedDisableDirectives: 'error',
     typeAware: true,
+    typeCheck: true,
   },
   overrides: [
     {
