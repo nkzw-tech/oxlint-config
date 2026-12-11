@@ -41,7 +41,7 @@ export const noConditionalEmptyObjectSpreadRule = {
     },
     messages: {
       avoid:
-        'This conditional spread hides property omission behind an empty object. Build the object in separate statements and add the property only when present.',
+        'Replace the empty object with `null` in this conditional spread. Spreading `null` adds no properties.',
     },
     type: 'suggestion',
   },
