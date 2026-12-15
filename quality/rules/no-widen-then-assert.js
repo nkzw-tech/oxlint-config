@@ -1,3 +1,5 @@
+import { unwrapExpressionParentheses } from '../shared/expression.js';
+
 const functionBoundaryTypes = new Set([
   'ArrowFunctionExpression',
   'FunctionDeclaration',
@@ -5,14 +7,6 @@ const functionBoundaryTypes = new Set([
   'TSDeclareFunction',
   'TSEmptyBodyFunctionExpression',
 ]);
-
-function unwrapExpressionParentheses(expression) {
-  let current = expression;
-  while (current.type === 'ParenthesizedExpression') {
-    current = current.expression;
-  }
-  return current;
-}
 
 function unwrapTypeParentheses(type) {
   let current = type;
