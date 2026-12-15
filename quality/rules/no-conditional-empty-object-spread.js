@@ -1,17 +1,11 @@
-function unwrapParentheses(node) {
-  let current = node;
-  while (current.type === 'ParenthesizedExpression') {
-    current = current.expression;
-  }
-  return current;
-}
+import { unwrapExpressionParentheses } from '../shared/expression.js';
 
 function isEmptyObjectExpression(node) {
   return node.type === 'ObjectExpression' && node.properties.length === 0;
 }
 
 function isConditionalEmptyObjectSpread(node) {
-  const conditional = unwrapParentheses(node);
+  const conditional = unwrapExpressionParentheses(node);
   return (
     conditional.type === 'ConditionalExpression' &&
     (isEmptyObjectExpression(conditional.consequent) ||

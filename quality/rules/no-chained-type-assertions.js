@@ -1,13 +1,7 @@
+import { unwrapExpressionParentheses } from '../shared/expression.js';
+
 function isTypeAssertionExpression(node) {
   return node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion';
-}
-
-function unwrapParenthesizedExpression(expression) {
-  let current = expression;
-  while (current.type === 'ParenthesizedExpression') {
-    current = current.expression;
-  }
-  return current;
 }
 
 function isConstAssertion(node) {
@@ -39,7 +33,7 @@ function isForbiddenAssertionChain(node) {
   while (isTypeAssertionExpression(current)) {
     assertionCount += 1;
     hasNonConstAssertion ||= !isConstAssertion(current);
-    current = unwrapParenthesizedExpression(current.expression);
+    current = unwrapExpressionParentheses(current.expression);
   }
 
   return assertionCount > 1 && hasNonConstAssertion;
