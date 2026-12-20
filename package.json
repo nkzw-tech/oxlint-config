@@ -13,7 +13,7 @@
   "author": "Christoph Nakazawa <christoph.pojer@gmail.com>",
   "repository": {
     "type": "git",
-    "url": "git://github.com/nkzw-tech/oxlint-config.git"
+    "url": "git+https://github.com/nkzw-tech/oxlint-config.git"
   },
   "files": [
     "quality",
